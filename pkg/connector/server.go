@@ -54,8 +54,9 @@ var serverPermissions = map[string]string{
 }
 
 type serverSyncer struct {
-	resourceType *v2.ResourceType
-	client       *mssqldb.Client
+	resourceType          *v2.ResourceType
+	client                *mssqldb.Client
+	shallowGroupExpansion bool
 }
 
 func (d *serverSyncer) ResourceType(ctx context.Context) *v2.ResourceType {
@@ -137,7 +138,7 @@ func (d *serverSyncer) Grants(ctx context.Context, resource *v2.Resource, pToken
 					Resource:     strconv.FormatInt(p.PrincipalID, 10),
 				}
 
-				grantOpts, err := BuildBatonIDGrantOptions(principal, p.PrincipalType, p.PrincipalName)
+				grantOpts, err := BuildBatonIDGrantOptions(principal, p.PrincipalType, p.PrincipalName, d.shallowGroupExpansion)
 				if err != nil {
 					return nil, "", nil, err
 				}
@@ -155,9 +156,10 @@ func (d *serverSyncer) Grants(ctx context.Context, resource *v2.Resource, pToken
 	return ret, nextPageToken, nil, nil
 }
 
-func newServerSyncer(ctx context.Context, c *mssqldb.Client) *serverSyncer {
+func newServerSyncer(ctx context.Context, c *mssqldb.Client, shallowGroupExpansion bool) *serverSyncer {
 	return &serverSyncer{
-		resourceType: resourceTypeServer,
-		client:       c,
+		resourceType:          resourceTypeServer,
+		client:                c,
+		shallowGroupExpansion: shallowGroupExpansion,
 	}
 }

@@ -21,8 +21,9 @@ import (
 )
 
 type databaseRolePrincipalSyncer struct {
-	resourceType *v2.ResourceType
-	client       *mssqldb.Client
+	resourceType          *v2.ResourceType
+	client                *mssqldb.Client
+	shallowGroupExpansion bool
 }
 
 func (d *databaseRolePrincipalSyncer) ResourceType(ctx context.Context) *v2.ResourceType {
@@ -216,7 +217,7 @@ func (d *databaseRolePrincipalSyncer) Grants(
 				return nil, "", nil, fmt.Errorf("invalid state: principalID is nil")
 			}
 
-			grantOpts, err := BuildBatonIDGrantOptions(principalID, dbPrincipal.Type, dbPrincipal.Name)
+			grantOpts, err := BuildBatonIDGrantOptions(principalID, dbPrincipal.Type, dbPrincipal.Name, d.shallowGroupExpansion)
 			if err != nil {
 				return nil, "", nil, err
 			}
@@ -327,9 +328,10 @@ func (d *databaseRolePrincipalSyncer) Revoke(ctx context.Context, grant *v2.Gran
 	return nil, err
 }
 
-func newDatabaseRolePrincipalSyncer(ctx context.Context, c *mssqldb.Client) *databaseRolePrincipalSyncer {
+func newDatabaseRolePrincipalSyncer(ctx context.Context, c *mssqldb.Client, shallowGroupExpansion bool) *databaseRolePrincipalSyncer {
 	return &databaseRolePrincipalSyncer{
-		resourceType: resourceTypeDatabaseRole,
-		client:       c,
+		resourceType:          resourceTypeDatabaseRole,
+		client:                c,
+		shallowGroupExpansion: shallowGroupExpansion,
 	}
 }
