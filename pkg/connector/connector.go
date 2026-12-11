@@ -12,7 +12,8 @@ import (
 )
 
 type Mssqldb struct {
-	client *mssqldb.Client
+	client                *mssqldb.Client
+	shallowGroupExpansion bool
 }
 
 // Resource model:
@@ -83,21 +84,25 @@ func (o *Mssqldb) Validate(ctx context.Context) (annotations.Annotations, error)
 
 func (o *Mssqldb) ResourceSyncers(ctx context.Context) []connectorbuilder.ResourceSyncer {
 	return []connectorbuilder.ResourceSyncer{
-		newServerSyncer(ctx, o.client),
-		newDatabaseSyncer(ctx, o.client),
+		newServerSyncer(ctx, o.client, o.shallowGroupExpansion),
+		newDatabaseSyncer(ctx, o.client, o.shallowGroupExpansion),
 		newUserPrincipalSyncer(ctx, o.client),
-		newServerRolePrincipalSyncer(ctx, o.client),
-		newDatabaseRolePrincipalSyncer(ctx, o.client),
+		newServerRolePrincipalSyncer(ctx, o.client, o.shallowGroupExpansion),
+		newDatabaseRolePrincipalSyncer(ctx, o.client, o.shallowGroupExpansion),
 		newGroupPrincipalSyncer(ctx, o.client),
 	}
 }
 
-func New(ctx context.Context, dsn string, skipUnavailableDatabases bool) (*Mssqldb, error) {
+// New creates the connector. When shallowGroupExpansion is true, a role held by
+// a Windows group is only expanded onto that group's direct members; otherwise
+// members of nested groups are included as well.
+func New(ctx context.Context, dsn string, skipUnavailableDatabases bool, shallowGroupExpansion bool) (*Mssqldb, error) {
 	c, err := mssqldb.New(ctx, dsn, skipUnavailableDatabases)
 	if err != nil {
 		return nil, err
 	}
 	return &Mssqldb{
-		client: c,
+		client:                c,
+		shallowGroupExpansion: shallowGroupExpansion,
 	}, nil
 }

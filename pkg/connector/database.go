@@ -20,8 +20,9 @@ import (
 )
 
 type databaseSyncer struct {
-	resourceType *v2.ResourceType
-	client       *mssqldb.Client
+	resourceType          *v2.ResourceType
+	client                *mssqldb.Client
+	shallowGroupExpansion bool
 }
 
 func (d *databaseSyncer) ResourceType(ctx context.Context) *v2.ResourceType {
@@ -143,7 +144,7 @@ func (d *databaseSyncer) Grants(ctx context.Context, resource *v2.Resource, pTok
 					return nil, "", nil, fmt.Errorf("unexpected resource type: %s", rt.Id)
 				}
 
-				grantOpts, err := BuildBatonIDGrantOptions(resourceID, p.PrincipalType, p.PrincipalName)
+				grantOpts, err := BuildBatonIDGrantOptions(resourceID, p.PrincipalType, p.PrincipalName, d.shallowGroupExpansion)
 				if err != nil {
 					return nil, "", nil, err
 				}
@@ -265,9 +266,10 @@ func (d *databaseSyncer) Revoke(ctx context.Context, grant *v2.Grant) (annotatio
 	return nil, nil
 }
 
-func newDatabaseSyncer(ctx context.Context, c *mssqldb.Client) *databaseSyncer {
+func newDatabaseSyncer(ctx context.Context, c *mssqldb.Client, shallowGroupExpansion bool) *databaseSyncer {
 	return &databaseSyncer{
-		resourceType: resourceTypeDatabase,
-		client:       c,
+		resourceType:          resourceTypeDatabase,
+		client:                c,
+		shallowGroupExpansion: shallowGroupExpansion,
 	}
 }
