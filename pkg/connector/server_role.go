@@ -21,8 +21,9 @@ import (
 )
 
 type serverRolePrincipalSyncer struct {
-	resourceType *v2.ResourceType
-	client       *mssqldb.Client
+	resourceType          *v2.ResourceType
+	client                *mssqldb.Client
+	shallowGroupExpansion bool
 }
 
 func (d *serverRolePrincipalSyncer) ResourceType(ctx context.Context) *v2.ResourceType {
@@ -179,7 +180,7 @@ func (d *serverRolePrincipalSyncer) Grants(ctx context.Context, resource *v2.Res
 				return nil, "", nil, err
 			}
 
-			grantOpts, err := BuildBatonIDGrantOptions(principalID, principal.Type, principal.Name)
+			grantOpts, err := BuildBatonIDGrantOptions(principalID, principal.Type, principal.Name, d.shallowGroupExpansion)
 			if err != nil {
 				return nil, "", nil, err
 			}
@@ -201,7 +202,11 @@ func (d *serverRolePrincipalSyncer) Grants(ctx context.Context, resource *v2.Res
 	return ret, npt, nil, nil
 }
 
-func BuildBatonIDGrantOptions(principalID *v2.ResourceId, principalType string, principalName string) ([]grTypes.GrantOption, error) {
+// BuildBatonIDGrantOptions returns the grant options that match a Windows
+// principal to the external identity source. For a group, the grant is also
+// expanded onto the group's members: all of them, including members of nested
+// groups, unless shallowGroupExpansion limits it to direct members.
+func BuildBatonIDGrantOptions(principalID *v2.ResourceId, principalType string, principalName string, shallowGroupExpansion bool) ([]grTypes.GrantOption, error) {
 	grantOpts := []grTypes.GrantOption{}
 
 	switch principalType {
@@ -222,9 +227,12 @@ func BuildBatonIDGrantOptions(principalID *v2.ResourceId, principalType string, 
 				Key:          "downlevel_logon_name",
 				Value:        principalName,
 			}),
+			// SQL Server honours nested Windows group membership, so by default
+			// the grant also lands on users who are in this group through other
+			// groups. Shallow limits it to the group's direct members.
 			grTypes.WithAnnotation(&v2.GrantExpandable{
 				EntitlementIds: []string{bidEnt},
-				Shallow:        true,
+				Shallow:        shallowGroupExpansion,
 			}),
 		)
 	case "U": // Configure BatonID matching for Active Directory users
@@ -306,9 +314,10 @@ func (d *serverRolePrincipalSyncer) Revoke(ctx context.Context, grant *v2.Grant)
 	return nil, err
 }
 
-func newServerRolePrincipalSyncer(ctx context.Context, c *mssqldb.Client) *serverRolePrincipalSyncer {
+func newServerRolePrincipalSyncer(ctx context.Context, c *mssqldb.Client, shallowGroupExpansion bool) *serverRolePrincipalSyncer {
 	return &serverRolePrincipalSyncer{
-		resourceType: resourceTypeServerRole,
-		client:       c,
+		resourceType:          resourceTypeServerRole,
+		client:                c,
+		shallowGroupExpansion: shallowGroupExpansion,
 	}
 }
